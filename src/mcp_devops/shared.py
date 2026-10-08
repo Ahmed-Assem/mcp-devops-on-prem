@@ -70,31 +70,55 @@ def validate_configuration() -> None:
     pat = os.getenv("DEVOPS_PAT", "")
     token = os.getenv("DEVOPS_TOKEN", "")
 
+    auth_method = os.getenv("DEVOPS_AUTH_METHOD", "ntlm").strip().lower()
+
     if not api_url:
         raise ValueError("DEVOPS_API_URL is required.")
 
     parsed = urlparse(api_url)
+
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise ValueError("DEVOPS_API_URL must be a valid absolute http(s) URL like https://server/org/project.")
+        raise ValueError(
+            "DEVOPS_API_URL must be a valid absolute http(s) URL "
+            "like https://server/org/project."
+        )
+
+    if auth_method not in {"ntlm", "basic"}:
+        raise ValueError(
+            "DEVOPS_AUTH_METHOD must be either 'ntlm' or 'basic'."
+        )
 
     has_username = bool(username)
     has_password = bool(password)
     has_pat = bool(pat)
     has_token = bool(token)
-    has_ntlm = has_username or has_password
 
     if has_username ^ has_password:
-        raise ValueError("NTLM configuration is incomplete: set both DEVOPS_USERNAME and DEVOPS_PASSWORD.")
+        raise ValueError(
+            "Username/password configuration is incomplete: "
+            "set both DEVOPS_USERNAME and DEVOPS_PASSWORD."
+        )
 
-    configured_modes = sum((has_token, has_pat, has_ntlm))
+    has_credentials = has_username and has_password
+
+    configured_modes = sum(
+        (
+            bool(token),
+            bool(pat),
+            has_credentials,
+        )
+    )
+
     if configured_modes == 0:
         raise ValueError(
-            "Configure exactly one auth mode: DEVOPS_TOKEN, DEVOPS_PAT, or DEVOPS_USERNAME with DEVOPS_PASSWORD."
+            "Configure authentication using DEVOPS_TOKEN, DEVOPS_PAT, "
+            "or DEVOPS_USERNAME + DEVOPS_PASSWORD."
         )
+
     if configured_modes > 1:
         raise ValueError(
-            "Conflicting auth configuration: set only one of DEVOPS_TOKEN, "
-            "DEVOPS_PAT, or DEVOPS_USERNAME with DEVOPS_PASSWORD."
+            "Conflicting authentication configuration: configure only "
+            "one of DEVOPS_TOKEN, DEVOPS_PAT, or username/password."
         )
 
 
@@ -123,24 +147,36 @@ def _debug_auth_selection(method: str, username: str | None = None) -> None:
 
 
 def _get_auth_headers_and_kwargs(extra_headers=None):
-    """Return (headers, auth_or_none) for the configured auth strategy."""
+    """Return (headers, auth) for the configured authentication strategy."""
     token = os.getenv("DEVOPS_TOKEN")
     pat = os.getenv("DEVOPS_PAT")
+    username = os.getenv("DEVOPS_USERNAME", "")
+    password = os.getenv("DEVOPS_PASSWORD", "")
+    auth_method = os.getenv("DEVOPS_AUTH_METHOD", "").strip().lower()
+
     headers = {"Accept": "application/json"}
+
     if extra_headers:
         headers.update(extra_headers)
+
     auth = None
+
     if token:
         headers["Authorization"] = f"Bearer {token}"
         _debug_auth_selection("bearer-token")
+
     elif pat:
-        username = os.getenv("DEVOPS_USERNAME", "")
         auth = HTTPBasicAuth(username, pat)
         _debug_auth_selection("pat", username=username)
+
+    elif auth_method == "basic":
+        auth = HTTPBasicAuth(username, password)
+        _debug_auth_selection("basic", username=username)
+
     else:
-        username = os.getenv("DEVOPS_USERNAME")
-        auth = HttpNtlmAuth(username, os.getenv("DEVOPS_PASSWORD"))
+        auth = HttpNtlmAuth(username, password)
         _debug_auth_selection("ntlm", username=username)
+
     return headers, auth
 
 
