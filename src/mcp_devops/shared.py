@@ -56,6 +56,13 @@ __doc__ = (
     "- devops_wiki_page_get: get wiki page metadata and content by wiki ID and page ID\n"
     "- devops_wiki_page_update: update an existing wiki page by ID\n"
     "- devops_wiki_page_delete: delete a wiki page by ID\n\n"
+    "- devops_dashboard_create: create a project or team dashboard\n"
+    "- devops_dashboard_delete: delete a dashboard and its widgets\n"
+    "- devops_dashboard_widget_types_list: list installed dashboard widget types\n"
+    "- devops_dashboard_widget_add: add an installed widget type to a dashboard\n"
+    "- devops_shared_query_create/update/delete: manage shared WIQL queries\n"
+    "- devops_dashboard_graph_create/update/delete: manage query graph widgets\n"
+    "- devops_dashboard_add_query_graph: create a shared WIQL query and add its graph to a dashboard\n\n"
     "Typical PR review workflow: call devops_pull_request_get with the repo and PR ID, "
     "then use devops_repository_diffs_commits with the returned commit SHAs to see which "
     "files changed, then call devops_get_item_content_diff per file to read the actual diff."
@@ -84,9 +91,7 @@ def validate_configuration() -> None:
         )
 
     if auth_method not in {"ntlm", "basic"}:
-        raise ValueError(
-            "DEVOPS_AUTH_METHOD must be either 'ntlm' or 'basic'."
-        )
+        raise ValueError("DEVOPS_AUTH_METHOD must be either 'ntlm' or 'basic'.")
 
     has_username = bool(username)
     has_password = bool(password)
@@ -95,7 +100,7 @@ def validate_configuration() -> None:
 
     if has_username ^ has_password:
         raise ValueError(
-            "Username/password configuration is incomplete: "
+            "NTLM configuration is incomplete: "
             "set both DEVOPS_USERNAME and DEVOPS_PASSWORD."
         )
 
@@ -103,27 +108,32 @@ def validate_configuration() -> None:
 
     configured_modes = sum(
         (
-            bool(token),
-            bool(pat),
+            has_token,
+            has_pat,
             has_credentials,
         )
     )
 
     if configured_modes == 0:
         raise ValueError(
-            "Configure authentication using DEVOPS_TOKEN, DEVOPS_PAT, "
+            "Configure exactly one auth mode using DEVOPS_TOKEN, DEVOPS_PAT, "
             "or DEVOPS_USERNAME + DEVOPS_PASSWORD."
         )
 
     if configured_modes > 1:
         raise ValueError(
-            "Conflicting authentication configuration: configure only "
+            "Conflicting auth configuration: configure only "
             "one of DEVOPS_TOKEN, DEVOPS_PAT, or username/password."
         )
 
 
 def _is_auth_debug_enabled() -> bool:
-    return os.getenv("DEVOPS_AUTH_DEBUG", "").strip().lower() in {"1", "true", "yes", "on"}
+    return os.getenv("DEVOPS_AUTH_DEBUG", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
 
 
 def _debug_auth_selection(method: str, username: str | None = None) -> None:
@@ -188,6 +198,7 @@ def _decode_json_response(response):
 def devops_api_get(url, return_response=False):
     headers, auth = _get_auth_headers_and_kwargs()
     response = requests.get(url, headers=headers, auth=auth, timeout=DEFAULT_TIMEOUT)
+    response.raise_for_status()
     return response if return_response else _decode_json_response(response)
 
 
@@ -195,7 +206,10 @@ def devops_api_post(url, payload, extra_headers=None, return_response=False):
     headers, auth = _get_auth_headers_and_kwargs({"Content-Type": "application/json"})
     if extra_headers:
         headers.update(extra_headers)
-    response = requests.post(url, headers=headers, auth=auth, json=payload, timeout=DEFAULT_TIMEOUT)
+    response = requests.post(
+        url, headers=headers, auth=auth, json=payload, timeout=DEFAULT_TIMEOUT
+    )
+    response.raise_for_status()
     return response if return_response else _decode_json_response(response)
 
 
@@ -203,7 +217,10 @@ def devops_api_put(url, payload, extra_headers=None, return_response=False):
     headers, auth = _get_auth_headers_and_kwargs({"Content-Type": "application/json"})
     if extra_headers:
         headers.update(extra_headers)
-    response = requests.put(url, headers=headers, auth=auth, json=payload, timeout=DEFAULT_TIMEOUT)
+    response = requests.put(
+        url, headers=headers, auth=auth, json=payload, timeout=DEFAULT_TIMEOUT
+    )
+    response.raise_for_status()
     return response if return_response else _decode_json_response(response)
 
 
@@ -211,7 +228,10 @@ def devops_api_patch(url, payload, extra_headers=None, return_response=False):
     headers, auth = _get_auth_headers_and_kwargs({"Content-Type": "application/json"})
     if extra_headers:
         headers.update(extra_headers)
-    response = requests.patch(url, headers=headers, auth=auth, json=payload, timeout=DEFAULT_TIMEOUT)
+    response = requests.patch(
+        url, headers=headers, auth=auth, json=payload, timeout=DEFAULT_TIMEOUT
+    )
+    response.raise_for_status()
     return response if return_response else _decode_json_response(response)
 
 
@@ -240,7 +260,9 @@ def fetch_work_item(url):
 def devops_api_get_binary_stream(url):
     """Return a streaming response for raw binary content from a DevOps endpoint."""
     headers, auth = _get_auth_headers_and_kwargs({"Accept": "*/*"})
-    response = requests.get(url, headers=headers, auth=auth, timeout=DEFAULT_TIMEOUT, stream=True)
+    response = requests.get(
+        url, headers=headers, auth=auth, timeout=DEFAULT_TIMEOUT, stream=True
+    )
     response.raise_for_status()
     content_type = response.headers.get("Content-Type", "")
     if "text/html" in content_type or "application/json" in content_type:
@@ -298,6 +320,13 @@ mcp = FastMCP(
         "and page ID\n"
         "- devops_wiki_page_update: update an existing wiki page by ID\n"
         "- devops_wiki_page_delete: delete a wiki page by ID\n\n"
+        "- devops_dashboard_create: create a project or team dashboard\n"
+        "- devops_dashboard_delete: delete a dashboard and its widgets\n"
+        "- devops_dashboard_widget_types_list: list installed dashboard widget types\n"
+        "- devops_dashboard_widget_add: add an installed widget type to a dashboard\n"
+        "- devops_shared_query_create/update/delete: manage shared WIQL queries\n"
+        "- devops_dashboard_graph_create/update/delete: manage query graph widgets\n"
+        "- devops_dashboard_add_query_graph: create a shared WIQL query and add its graph to a dashboard\n\n"
         "Typical PR review workflow: call devops_pull_request_get with the repo "
         "and PR ID, then use devops_repository_diffs_commits with the returned "
         "commit SHAs to see which files changed, then call devops_get_item_content_diff "

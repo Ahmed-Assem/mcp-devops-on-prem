@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Dashboard tools to create and delete project/team dashboards, inspect installed widget types, add any installed widget, and create a shared WIQL query with a graph widget.
+- Separate shared-query and graph-widget create, update, and delete tools.
+- HTTP helpers now raise for non-success API responses instead of returning error payloads as successful tool results.
+
 ---
 
 ## [2.1.0] - 2026-09-07

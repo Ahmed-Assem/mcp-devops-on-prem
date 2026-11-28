@@ -662,3 +662,191 @@ tools:
           type: integer
           description: The numeric ID of the comment to delete.
       required: [work_item_id, comment_id]
+
+  - name: devops_dashboard_create
+    description: Create a project or team dashboard.
+    inputSchema:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Name for the new dashboard.
+        description:
+          type: string
+          description: Optional dashboard description.
+        team:
+          type: string
+          description: Optional team name or ID.
+        refresh_interval:
+          type: integer
+          description: Optional refresh interval in minutes.
+      required: [name]
+
+  - name: devops_dashboard_delete
+    description: Delete a dashboard and all widgets it contains.
+    inputSchema:
+      type: object
+      properties:
+        dashboard_id:
+          type: string
+          description: Dashboard GUID.
+        team:
+          type: string
+          description: Optional team name or ID.
+      required: [dashboard_id]
+
+  - name: devops_dashboard_add_query_graph
+    description: Save a flat-list WIQL query under Shared Queries and add a Chart for Work Items graph to a dashboard.
+    inputSchema:
+      type: object
+      properties:
+        dashboard_id:
+          type: string
+          description: Dashboard GUID.
+        contribution_id:
+          type: string
+          description: Chart widget contribution ID from devops_dashboard_widget_types_list.
+        query_name:
+          type: string
+          description: Name for the new shared query.
+        wiql:
+          type: string
+          description: Flat-list WIQL using FROM WorkItems.
+        graph_name:
+          type: string
+          description: Optional graph title.
+        group_by:
+          type: string
+          description: Grouping field reference name.
+        chart_type:
+          type: string
+          description: Chart type, for example bar, column, or pie.
+        team:
+          type: string
+          description: Optional team name or ID.
+        row:
+          type: integer
+          description: One-based dashboard row.
+        column:
+          type: integer
+          description: One-based dashboard column.
+        row_span:
+          type: integer
+          description: Widget height in grid rows.
+        column_span:
+          type: integer
+          description: Widget width in grid columns.
+        widget_settings:
+          type: object
+          description: Optional complete widget settings override.
+      required: [dashboard_id, contribution_id, query_name, wiql]
+
+  - name: devops_dashboard_widget_types_list
+    description: List dashboard widget types installed and available on this Azure DevOps Server.
+    inputSchema:
+      type: object
+      properties:
+        scope:
+          type: string
+          enum: [project_Team, collection_User]
+          description: Widget scope; defaults to project_Team.
+
+  - name: devops_dashboard_widget_add
+    description: Add any installed widget type to a dashboard using a server-specific contribution ID.
+    inputSchema:
+      type: object
+      properties:
+        dashboard_id:
+          type: string
+          description: Dashboard GUID.
+        contribution_id:
+          type: string
+          description: Contribution ID from devops_dashboard_widget_types_list.
+        name:
+          type: string
+          description: Widget title.
+        settings:
+          oneOf:
+            - type: object
+            - type: string
+          description: Optional widget settings.
+        team:
+          type: string
+          description: Optional team name or ID.
+        row:
+          type: integer
+        column:
+          type: integer
+        row_span:
+          type: integer
+        column_span:
+          type: integer
+      required: [dashboard_id, contribution_id, name]
+
+  - name: devops_shared_query_create
+    description: Create a flat-list WIQL query in Shared Queries.
+    inputSchema:
+      type: object
+      properties:
+        name: {type: string}
+        wiql: {type: string}
+      required: [name, wiql]
+
+  - name: devops_shared_query_update
+    description: Rename or change the WIQL of a shared query.
+    inputSchema:
+      type: object
+      properties:
+        query_id: {type: string}
+        name: {type: string}
+        wiql: {type: string}
+      required: [query_id]
+
+  - name: devops_shared_query_delete
+    description: Delete a shared query by ID.
+    inputSchema:
+      type: object
+      properties:
+        query_id: {type: string}
+      required: [query_id]
+
+  - name: devops_dashboard_graph_create
+    description: Add a graph widget based on an existing shared query.
+    inputSchema:
+      type: object
+      properties:
+        dashboard_id: {type: string}
+        contribution_id: {type: string}
+        query_id: {type: string}
+        query_name: {type: string}
+        name: {type: string}
+        settings: {type: object}
+        team: {type: string}
+      required: [dashboard_id, contribution_id, query_id, query_name]
+
+  - name: devops_dashboard_graph_update
+    description: Change a graph widget's title, settings, position, or size.
+    inputSchema:
+      type: object
+      properties:
+        dashboard_id: {type: string}
+        widget_id: {type: string}
+        name: {type: string}
+        settings:
+          oneOf: [{type: object}, {type: string}]
+        row: {type: integer}
+        column: {type: integer}
+        row_span: {type: integer}
+        column_span: {type: integer}
+        team: {type: string}
+      required: [dashboard_id, widget_id]
+
+  - name: devops_dashboard_graph_delete
+    description: Delete a graph widget from a dashboard.
+    inputSchema:
+      type: object
+      properties:
+        dashboard_id: {type: string}
+        widget_id: {type: string}
+        team: {type: string}
+      required: [dashboard_id, widget_id]
