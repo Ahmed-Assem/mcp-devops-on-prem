@@ -10,6 +10,7 @@ Covers:
 import pytest
 import responses as rsps_lib
 from requests.auth import HTTPBasicAuth
+from requests.exceptions import HTTPError
 from requests_ntlm import HttpNtlmAuth
 
 from mcp_devops.shared import (
@@ -169,6 +170,16 @@ class TestDevopsApiPost:
 
         assert rsps_lib.calls[0].request.headers.get("X-Extra") == "yes"
 
+    @rsps_lib.activate
+    def test_raises_for_an_error_response(self, monkeypatch):
+        monkeypatch.setenv("DEVOPS_TOKEN", "tok")
+        rsps_lib.add(
+            rsps_lib.POST, _TEST_URL, json={"message": "Bad request"}, status=400
+        )
+
+        with pytest.raises(HTTPError, match="400"):
+            devops_api_post(_TEST_URL, payload={})
+
 
 class TestDevopsApiPut:
     """Tests for devops_api_put HTTP wrapper."""
@@ -209,7 +220,9 @@ class TestDevopsApiPatch:
         monkeypatch.setenv("DEVOPS_TOKEN", "tok")
         rsps_lib.add(rsps_lib.PATCH, _TEST_URL, json={"patched": True}, status=200)
 
-        result = devops_api_patch(_TEST_URL, payload=[{"op": "add", "path": "/fields/x", "value": "y"}])
+        result = devops_api_patch(
+            _TEST_URL, payload=[{"op": "add", "path": "/fields/x", "value": "y"}]
+        )
 
         assert result == {"patched": True}
 
@@ -230,6 +243,26 @@ class TestDevopsApiPatch:
         devops_api_patch(_TEST_URL, payload={}, extra_headers={"X-Patch": "yes"})
 
         assert rsps_lib.calls[0].request.headers.get("X-Patch") == "yes"
+
+
+@pytest.mark.parametrize(
+    ("method", "api_call"),
+    [
+        (rsps_lib.GET, lambda: devops_api_get(_TEST_URL)),
+        (rsps_lib.PUT, lambda: devops_api_put(_TEST_URL, payload={})),
+        (rsps_lib.PATCH, lambda: devops_api_patch(_TEST_URL, payload={})),
+    ],
+)
+@rsps_lib.activate
+def test_non_success_responses_raise_for_all_json_helpers(
+    monkeypatch, method, api_call
+):
+    """GET, PUT, and PATCH must not return error JSON as successful results."""
+    monkeypatch.setenv("DEVOPS_TOKEN", "tok")
+    rsps_lib.add(method, _TEST_URL, json={"message": "Server error"}, status=500)
+
+    with pytest.raises(HTTPError, match="500"):
+        api_call()
 
 
 class TestDevopsApiDelete:
@@ -281,7 +314,11 @@ class TestFetchWorkItem:
         rsps_lib.add(
             rsps_lib.GET,
             _TEST_URL,
-            json={"id": 1, "fields": {}, "relations": [{"rel": "System.LinkTypes.Hierarchy-Forward"}]},
+            json={
+                "id": 1,
+                "fields": {},
+                "relations": [{"rel": "System.LinkTypes.Hierarchy-Forward"}],
+            },
             status=200,
         )
 
@@ -296,7 +333,11 @@ class TestFetchWorkItem:
         rsps_lib.add(
             rsps_lib.GET,
             _TEST_URL,
-            json={"id": 1, "fields": {}, "_links": {"self": {"href": "https://example.com"}}},
+            json={
+                "id": 1,
+                "fields": {},
+                "_links": {"self": {"href": "https://example.com"}},
+            },
             status=200,
         )
 

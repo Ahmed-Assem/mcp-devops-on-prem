@@ -2,6 +2,7 @@ from typing import Annotated, List, Optional
 from urllib.parse import quote, unquote, urlparse
 
 from fastmcp.exceptions import ToolError
+from requests.exceptions import HTTPError
 from mcp_devops.shared import (
     DEVOPS_API_VERSION,
     devops_api_get,
@@ -45,7 +46,9 @@ def _resolve_assigned_to(assigned_to: List[str]) -> List[str]:
             resolved.append(value)
             continue
 
-        response = devops_api_get(_build_identity_search_url(value), return_response=True)
+        response = devops_api_get(
+            _build_identity_search_url(value), return_response=True
+        )
         _raise_for_error(response)
         identities = response.json().get("value", [])
         identity = next(
@@ -79,7 +82,22 @@ def _resolve_assigned_to(assigned_to: List[str]) -> List[str]:
 def _raise_for_error(response) -> None:
     """Raise a ToolError if the HTTP response indicates a failure."""
     if response.status_code >= 400:
-        raise ToolError(f"Search API request failed with status {response.status_code}: {response.text[:500]}")
+        raise ToolError(
+            f"Search API request failed with status {response.status_code}: {response.text[:500]}"
+        )
+
+
+def _post_search(url: str, payload: dict):
+    """Post a search request and translate HTTP failures into MCP tool errors."""
+    try:
+        return devops_api_post(url, payload, return_response=True)
+    except HTTPError as error:
+        response = error.response
+        status = response.status_code if response is not None else "unknown"
+        body = response.text[:500] if response is not None else str(error)
+        raise ToolError(
+            f"Search API request failed with status {status}: {body}"
+        ) from error
 
 
 # ---------------------------------------------------------------------------
@@ -135,7 +153,7 @@ def code_search(
         filters["Branch"] = branch
     payload["filters"] = filters
 
-    response = devops_api_post(url, payload, return_response=True)
+    response = _post_search(url, payload)
     _raise_for_error(response)
     return response.json()
 
@@ -193,7 +211,7 @@ def work_item_search(
         filters["System.AssignedTo"] = _resolve_assigned_to(assigned_to)
     payload["filters"] = filters
 
-    response = devops_api_post(url, payload, return_response=True)
+    response = _post_search(url, payload)
     _raise_for_error(response)
     return response.json()
 
@@ -207,7 +225,9 @@ def work_item_search(
     ),
 )
 def wiki_search(
-    search_text: Annotated[str, "Keywords to search for in wiki page content and titles."],
+    search_text: Annotated[
+        str, "Keywords to search for in wiki page content and titles."
+    ],
     wiki: Annotated[
         Optional[List[str]],
         "Filter results to one or more wiki names.",
@@ -234,6 +254,6 @@ def wiki_search(
         filters["Wiki"] = wiki
     payload["filters"] = filters
 
-    response = devops_api_post(url, payload, return_response=True)
+    response = _post_search(url, payload)
     _raise_for_error(response)
     return response.json()

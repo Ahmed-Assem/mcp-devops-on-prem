@@ -7,6 +7,7 @@ path only so that responses intercepts requests without NTLM negotiation.
 import re
 
 import pytest
+import requests
 import responses as rsps_lib
 from fastmcp.exceptions import ToolError
 
@@ -91,27 +92,22 @@ class TestGetRepositories:
         assert rsps_lib.calls[0].request.headers.get("Accept") == "application/json"
 
     @rsps_lib.activate
-    def test_non_200_returns_error_json(self, devops_url, token_auth):
-        """A 401 response returns the error JSON body rather than raising an exception.
+    def test_non_200_raises_http_error(self, devops_url, token_auth):
+        """An API failure is surfaced rather than returned as a success payload."""
+        rsps_lib.add(
+            rsps_lib.GET, REPOS_URL, json=REPOSITORIES_ERROR_RESPONSE, status=401
+        )
 
-        This documents current behaviour: devops_api_get calls .json() without
-        raise_for_status, so callers receive the API error payload.
-        """
-        rsps_lib.add(rsps_lib.GET, REPOS_URL, json=REPOSITORIES_ERROR_RESPONSE, status=401)
-
-        result = get_repositories()
-
-        assert "message" in result
-        assert "typeKey" in result
+        with pytest.raises(requests.exceptions.HTTPError, match="401"):
+            get_repositories()
 
     @rsps_lib.activate
-    def test_404_returns_error_json(self, devops_url, token_auth):
-        """A 404 is treated the same as any other non-200: error JSON is returned."""
+    def test_404_raises_http_error(self, devops_url, token_auth):
+        """A 404 is surfaced to callers."""
         rsps_lib.add(rsps_lib.GET, REPOS_URL, json={"message": "Not Found"}, status=404)
 
-        result = get_repositories()
-
-        assert result["message"] == "Not Found"
+        with pytest.raises(requests.exceptions.HTTPError, match="404"):
+            get_repositories()
 
 
 # ---------------------------------------------------------------------------
@@ -127,7 +123,9 @@ class TestValidateCommitSha:
         _validate_commit_sha("A" * 40)  # must not raise
 
     def test_valid_mixed_sha_passes(self):
-        _validate_commit_sha("aAbBcCdDeEfF" + "0123456789" + "012345678901234678")  # 40 chars
+        _validate_commit_sha(
+            "aAbBcCdDeEfF" + "0123456789" + "012345678901234678"
+        )  # 40 chars
 
     def test_too_short_raises(self):
         with pytest.raises(ToolError, match="Invalid commit SHA"):
@@ -209,7 +207,12 @@ class TestGetRepository:
     @rsps_lib.activate
     def test_builds_correct_url(self, devops_url, token_auth):
         expected_url = f"{BASE_URL}/_apis/git/repositories/MyRepo"
-        rsps_lib.add(rsps_lib.GET, expected_url, json={"id": "aaaa", "name": "MyRepo"}, status=200)
+        rsps_lib.add(
+            rsps_lib.GET,
+            expected_url,
+            json={"id": "aaaa", "name": "MyRepo"},
+            status=200,
+        )
 
         get_repository("MyRepo")
 
@@ -237,7 +240,9 @@ class TestGetRepository:
 class TestGetCommitChanges:
     @rsps_lib.activate
     def test_builds_correct_url(self, devops_url, token_auth):
-        expected_url = f"{BASE_URL}/_apis/git/repositories/MyRepo/commits/{VALID_SHA_A}/changes"
+        expected_url = (
+            f"{BASE_URL}/_apis/git/repositories/MyRepo/commits/{VALID_SHA_A}/changes"
+        )
         rsps_lib.add(rsps_lib.GET, expected_url, json={"changes": []}, status=200)
 
         get_commit_changes("MyRepo", VALID_SHA_A)
@@ -320,7 +325,9 @@ class TestCompareCommits:
             f"baseVersion={VALID_SHA_A}&baseVersionType=commit"
             f"&targetVersion={VALID_SHA_B}&targetVersionType=commit"
         )
-        rsps_lib.add(rsps_lib.GET, url, json={"changeCounts": {}, "changes": []}, status=200)
+        rsps_lib.add(
+            rsps_lib.GET, url, json={"changeCounts": {}, "changes": []}, status=200
+        )
 
         result = compare_commits("MyRepo", VALID_SHA_A, VALID_SHA_B)
 
@@ -343,7 +350,12 @@ class TestCompareCommits:
 class TestGetItemContent:
     @rsps_lib.activate
     def test_returns_content_field(self, devops_url, token_auth):
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": "class Foo {}"}, status=200)
+        rsps_lib.add(
+            rsps_lib.GET,
+            re.compile(r".*"),
+            json={"content": "class Foo {}"},
+            status=200,
+        )
 
         result = get_item_content("MyRepo", "src/foo.cs", VALID_SHA_A)
 
@@ -376,8 +388,12 @@ class TestGetItemContentDiff:
     @rsps_lib.activate
     def test_unchanged_files_report_unchanged(self, devops_url, token_auth):
         content = "line1\nline2\nline3"
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": content}, status=200)
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": content}, status=200)
+        rsps_lib.add(
+            rsps_lib.GET, re.compile(r".*"), json={"content": content}, status=200
+        )
+        rsps_lib.add(
+            rsps_lib.GET, re.compile(r".*"), json={"content": content}, status=200
+        )
 
         result = get_item_content_diff("MyRepo", "src/foo.cs", VALID_SHA_A, VALID_SHA_B)
 
@@ -386,8 +402,18 @@ class TestGetItemContentDiff:
 
     @rsps_lib.activate
     def test_edited_file_reports_edit(self, devops_url, token_auth):
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": "old line\ncommon"}, status=200)
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": "new line\ncommon"}, status=200)
+        rsps_lib.add(
+            rsps_lib.GET,
+            re.compile(r".*"),
+            json={"content": "old line\ncommon"},
+            status=200,
+        )
+        rsps_lib.add(
+            rsps_lib.GET,
+            re.compile(r".*"),
+            json={"content": "new line\ncommon"},
+            status=200,
+        )
 
         result = get_item_content_diff("MyRepo", "src/foo.cs", VALID_SHA_A, VALID_SHA_B)
 
@@ -398,8 +424,12 @@ class TestGetItemContentDiff:
     @rsps_lib.activate
     def test_new_file_reports_add(self, devops_url, token_auth):
         # base fetch raises → file didn't exist in base → "add"
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), body=Exception("connection error"))
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": "new content"}, status=200)
+        rsps_lib.add(
+            rsps_lib.GET, re.compile(r".*"), body=Exception("connection error")
+        )
+        rsps_lib.add(
+            rsps_lib.GET, re.compile(r".*"), json={"content": "new content"}, status=200
+        )
 
         result = get_item_content_diff("MyRepo", "src/new.cs", VALID_SHA_A, VALID_SHA_B)
 
@@ -409,10 +439,16 @@ class TestGetItemContentDiff:
 
     @rsps_lib.activate
     def test_deleted_file_reports_delete(self, devops_url, token_auth):
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": "old content"}, status=200)
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), body=Exception("connection error"))
+        rsps_lib.add(
+            rsps_lib.GET, re.compile(r".*"), json={"content": "old content"}, status=200
+        )
+        rsps_lib.add(
+            rsps_lib.GET, re.compile(r".*"), body=Exception("connection error")
+        )
 
-        result = get_item_content_diff("MyRepo", "src/gone.cs", VALID_SHA_A, VALID_SHA_B)
+        result = get_item_content_diff(
+            "MyRepo", "src/gone.cs", VALID_SHA_A, VALID_SHA_B
+        )
 
         assert result["changeType"] == "delete"
         assert result["baseAvailable"] is True
@@ -420,8 +456,18 @@ class TestGetItemContentDiff:
 
     @rsps_lib.activate
     def test_whitespace_only_changes_report_correct_type(self, devops_url, token_auth):
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": "line1\n\nline3"}, status=200)
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": "line1\n\n\nline3"}, status=200)
+        rsps_lib.add(
+            rsps_lib.GET,
+            re.compile(r".*"),
+            json={"content": "line1\n\nline3"},
+            status=200,
+        )
+        rsps_lib.add(
+            rsps_lib.GET,
+            re.compile(r".*"),
+            json={"content": "line1\n\n\nline3"},
+            status=200,
+        )
 
         result = get_item_content_diff("MyRepo", "src/foo.cs", VALID_SHA_A, VALID_SHA_B)
 
@@ -431,8 +477,12 @@ class TestGetItemContentDiff:
     @rsps_lib.activate
     def test_result_includes_expected_fields(self, devops_url, token_auth):
         content = "same"
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": content}, status=200)
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": content}, status=200)
+        rsps_lib.add(
+            rsps_lib.GET, re.compile(r".*"), json={"content": content}, status=200
+        )
+        rsps_lib.add(
+            rsps_lib.GET, re.compile(r".*"), json={"content": content}, status=200
+        )
 
         result = get_item_content_diff("MyRepo", "src/foo.cs", VALID_SHA_A, VALID_SHA_B)
 
@@ -448,8 +498,12 @@ class TestGetItemContentDiff:
     def test_diff_includes_context_lines_around_changes(self, devops_url, token_auth):
         base = "\n".join(["ctx1", "ctx2", "ctx3", "old line", "ctx4", "ctx5", "ctx6"])
         target = "\n".join(["ctx1", "ctx2", "ctx3", "new line", "ctx4", "ctx5", "ctx6"])
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": base}, status=200)
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": target}, status=200)
+        rsps_lib.add(
+            rsps_lib.GET, re.compile(r".*"), json={"content": base}, status=200
+        )
+        rsps_lib.add(
+            rsps_lib.GET, re.compile(r".*"), json={"content": target}, status=200
+        )
 
         result = get_item_content_diff("MyRepo", "src/foo.cs", VALID_SHA_A, VALID_SHA_B)
 
@@ -466,11 +520,16 @@ class TestGetItemContentDiff:
 
         responses_sequence = [
             {"content": "line1\n\nline3"},  # base has blank line
-            {"content": "line1\nline3"},    # target does not
+            {"content": "line1\nline3"},  # target does not
         ]
         call_iter = iter(responses_sequence)
-        with patch("mcp_devops.tools.repository_tools.devops_api_get", side_effect=lambda url: next(call_iter)):
-            result = get_item_content_diff("MyRepo", "src/foo.cs", VALID_SHA_A, VALID_SHA_B)
+        with patch(
+            "mcp_devops.tools.repository_tools.devops_api_get",
+            side_effect=lambda url: next(call_iter),
+        ):
+            result = get_item_content_diff(
+                "MyRepo", "src/foo.cs", VALID_SHA_A, VALID_SHA_B
+            )
 
         assert result["changeType"] == "white spaces only"
 
@@ -485,8 +544,13 @@ class TestGetItemContentDiff:
             {"content": "abcdefghij_Y"},
         ]
         call_iter = iter(responses_sequence)
-        with patch("mcp_devops.tools.repository_tools.devops_api_get", side_effect=lambda url: next(call_iter)):
-            result = get_item_content_diff("MyRepo", "src/foo.cs", VALID_SHA_A, VALID_SHA_B)
+        with patch(
+            "mcp_devops.tools.repository_tools.devops_api_get",
+            side_effect=lambda url: next(call_iter),
+        ):
+            result = get_item_content_diff(
+                "MyRepo", "src/foo.cs", VALID_SHA_A, VALID_SHA_B
+            )
 
         assert result["changeType"] == "edit"
         assert "-abcdefghij_X" in result["changes"]
@@ -495,21 +559,37 @@ class TestGetItemContentDiff:
     @rsps_lib.activate
     def test_whitespace_only_added_blank_line_counts(self, devops_url, token_auth):
         # Adding a blank line — covers the "+ " + blank content branch (line 189)
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": "line1\nline3"}, status=200)
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": "line1\n\nline3"}, status=200)
+        rsps_lib.add(
+            rsps_lib.GET,
+            re.compile(r".*"),
+            json={"content": "line1\nline3"},
+            status=200,
+        )
+        rsps_lib.add(
+            rsps_lib.GET,
+            re.compile(r".*"),
+            json={"content": "line1\n\nline3"},
+            status=200,
+        )
 
         result = get_item_content_diff("MyRepo", "src/foo.cs", VALID_SHA_A, VALID_SHA_B)
 
         assert result["changeType"] == "white spaces only"
 
     @rsps_lib.activate
-    def test_ellipsis_separator_when_change_is_not_at_start(self, devops_url, token_auth):
+    def test_ellipsis_separator_when_change_is_not_at_start(
+        self, devops_url, token_auth
+    ):
         # A change deep in the file: context window won't include line 0 → "..." prepended
         prefix = "\n".join([f"line{i}" for i in range(10)])
         base = prefix + "\nold target\nfooter"
         target = prefix + "\nnew target\nfooter"
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": base}, status=200)
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": target}, status=200)
+        rsps_lib.add(
+            rsps_lib.GET, re.compile(r".*"), json={"content": base}, status=200
+        )
+        rsps_lib.add(
+            rsps_lib.GET, re.compile(r".*"), json={"content": target}, status=200
+        )
 
         result = get_item_content_diff("MyRepo", "src/foo.cs", VALID_SHA_A, VALID_SHA_B)
 
@@ -521,11 +601,13 @@ class TestGetItemContentDiff:
         suffix = "\n".join([f"line{i}" for i in range(10)])
         base = "header\nold target\n" + suffix
         target = "header\nnew target\n" + suffix
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": base}, status=200)
-        rsps_lib.add(rsps_lib.GET, re.compile(r".*"), json={"content": target}, status=200)
+        rsps_lib.add(
+            rsps_lib.GET, re.compile(r".*"), json={"content": base}, status=200
+        )
+        rsps_lib.add(
+            rsps_lib.GET, re.compile(r".*"), json={"content": target}, status=200
+        )
 
         result = get_item_content_diff("MyRepo", "src/foo.cs", VALID_SHA_A, VALID_SHA_B)
 
         assert result["changes"].endswith("...")
-
-

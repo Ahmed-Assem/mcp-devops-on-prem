@@ -185,6 +185,22 @@ For permanent installs and release notes, see [Updating](docs/getting-started.md
 | `devops_wiki_page_update` | Update an existing wiki page by ID | ❌ |
 | `devops_wiki_page_delete` | Delete an existing wiki page by ID | ❌ |
 
+### Dashboards
+
+| Tool | Description | Read-only |
+|---|---|:---:|
+| `devops_dashboard_create` | Create a project or team dashboard | ❌ |
+| `devops_dashboard_delete` | Delete a dashboard and its widgets | ❌ |
+| `devops_dashboard_widget_types_list` | List installed widget types and their server-specific contribution IDs | ✅ |
+| `devops_dashboard_widget_add` | Add any installed widget type to a dashboard | ❌ |
+| `devops_dashboard_add_query_graph` | Save a flat-list WIQL query to Shared Queries and add a graph widget to a dashboard | ❌ |
+| `devops_shared_query_create` | Create a flat-list query in Shared Queries | ❌ |
+| `devops_shared_query_update` | Rename or change a shared query's WIQL | ❌ |
+| `devops_shared_query_delete` | Delete a shared query | ❌ |
+| `devops_dashboard_graph_create` | Add a graph from an existing shared query | ❌ |
+| `devops_dashboard_graph_update` | Change graph settings, title, placement, or size | ❌ |
+| `devops_dashboard_graph_delete` | Delete a graph widget | ❌ |
+
 ## Development
 
 ```bash
