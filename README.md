@@ -7,79 +7,183 @@ Model Context Protocol [MCP](https://modelcontextprotocol.io/) server for **on-p
 <!-- mcp-name: io.github.zwitbaum/mcp-devops-on-prem -->
 
 [![License: MIT](https://img.shields.io/badge/license-Apache%20License%202.0-blue)](https://opensource.org/licenses/apache-2.0)
+
 [![PyPI - Version](https://img.shields.io/pypi/v/mcp-devops-onpremise)](https://pypi.org/project/mcp-devops-onpremise)
 
 <div class="toc">
-  <a href="#overview">Overview</a> •  
-  <a href="#getting-started">Getting Started</a> •  
-  <a href="#updating">Updating</a> •
-  <a href="#available-tools">Available Tools</a> •
-  <a href="#development">Development</a>
-</div>
+
+<a href="#overview">Overview</a> •  
+<a href="#getting-started">Getting Started</a> •  
+<a href="#authentication">Authentication</a> •  
+<a href="#updating">Updating</a> •  
+<a href="#available-tools">Available Tools</a> •  
+<a href="#development">Development</a>
 
 </div>
 
+</div>
+
+---
 
 ## Overview
 
-Many organizations use on-premise DevOps solutions such as TFS or Azure DevOps Server in their projects. Integrating these systems with modern agentic AI tools and LLMs can be difficult. The official Microsoft Azure DevOps MCP server does not support these environments and is unlikely to support them in the future.
+Many organizations use on-premise DevOps solutions such as TFS or Azure DevOps Server in their projects. Integrating these systems with modern agentic AI tools and LLMs can be difficult.
+
+The official Microsoft Azure DevOps MCP server does not support these environments and is unlikely to support them in the future.
 
 This MCP server closes that gap and enables smooth integration with on-premise DevOps systems.
 
 This project is under active development, with features continuously added to meet current requirements. Community needs are highly valued — if you miss any features, please submit an [Issue](../../issues). User-requested features are fast-tracked and will be prioritized and added as soon as possible.
 
+---
+
 ## Key Advantages
 
-One of the most important features of this MCP server is **NTLM authentication** support. NTLM is required by many on-premises and enterprise environments where users authenticate with Windows domain credentials, either directly or over VPN. Most MCP servers for Azure DevOps target only cloud-hosted Azure DevOps Services with token-based auth and cannot connect to these environments.
+This MCP server is designed for enterprise and on-premises Azure DevOps environments where authentication, network access, and security requirements can differ from Azure DevOps Services.
 
-- NTLM authentication (Windows domain credentials) for on-prem and VPN-based setups where no other auth method works.
-- PAT and OAuth bearer token authentication as alternatives when available.
+- **Basic Authentication** using username and password for Azure DevOps Server environments where HTTP Basic Authentication is enabled.
+- **NTLM authentication** using Windows domain credentials for on-premises and VPN-based environments.
+- **PAT authentication** when Personal Access Tokens are enabled and allowed by your organization.
+- **OAuth Bearer Token authentication** for environments configured with OAuth 2.0.
 - Enables secure access to on-prem DevOps systems from MCP-compatible AI tools such as GitHub Copilot, Claude Desktop, Cursor, Windsurf, and others.
 - Works in restricted or offline environments without exposing sensitive data to external services.
 - Retrieves commit diffs with clear added/removed lines, similar to the DevOps UI.
 - Helps keep and track project documentation alongside code changes.
 - Automates common tasks such as work item management and code review processes.
 
+---
+
 ## Getting Started
 
 ### Prerequisites
-[Python 3.10+](docs/getting-started.md#prerequisites) and [uv](docs/getting-started.md#uv) are required. If not yet installed, see [installation guide](docs/getting-started.md#prerequisites).
+
+[Python 3.10+](docs/getting-started.md#prerequisites) and [uv](docs/getting-started.md#uv) are required.
+
+If not yet installed, see the [installation guide](docs/getting-started.md#prerequisites).
 
 ### Quick Install
 
-Click one of the buttons below to install directly in your IDE. You will be prompted for credentials:
+Click one of the buttons below to install directly in your IDE. You will be prompted for credentials.
 
-[![Install in VS Code](https://img.shields.io/badge/Install_in-VS_Code-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect/mcp/install?name=devops-onprem&config=%7B%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22mcp-devops-onpremise%40latest%22%5D%2C%22env%22%3A%7B%22DEVOPS_API_URL%22%3A%22%24%7Binput%3Adevops_api_url%7D%22%2C%22DEVOPS_USERNAME%22%3A%22%24%7Binput%3Adevops_username%7D%22%2C%22DEVOPS_PASSWORD%22%3A%22%24%7Binput%3Adevops_password%7D%22%7D%2C%22inputs%22%3A%5B%7B%22id%22%3A%22devops_api_url%22%2C%22type%22%3A%22promptString%22%2C%22description%22%3A%22Azure%20DevOps%20API%20URL%20%28https%3A%2F%2Fserver%2Forg%2Fproject%29%22%7D%2C%7B%22id%22%3A%22devops_username%22%2C%22type%22%3A%22promptString%22%2C%22description%22%3A%22Username%20%28DOMAIN%5C%5Cusername%29%22%7D%2C%7B%22id%22%3A%22devops_password%22%2C%22type%22%3A%22promptString%22%2C%22description%22%3A%22Password%20or%20PAT%22%2C%22password%22%3Atrue%7D%5D%7D)
-[![Install in VS Code Insiders](https://img.shields.io/badge/Install_in-VS_Code_Insiders-24bfa5?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=devops-onprem&config=%7B%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22mcp-devops-onpremise%40latest%22%5D%2C%22env%22%3A%7B%22DEVOPS_API_URL%22%3A%22%24%7Binput%3Adevops_api_url%7D%22%2C%22DEVOPS_USERNAME%22%3A%22%24%7Binput%3Adevops_username%7D%22%2C%22DEVOPS_PASSWORD%22%3A%22%24%7Binput%3Adevops_password%7D%22%7D%2C%22inputs%22%3A%5B%7B%22id%22%3A%22devops_api_url%22%2C%22type%22%3A%22promptString%22%2C%22description%22%3A%22Azure%20DevOps%20API%20URL%20%28https%3A%2F%2Fserver%2Forg%2Fproject%29%22%7D%2C%7B%22id%22%3A%22devops_username%22%2C%22type%22%3A%22promptString%22%2C%22description%22%3A%22Username%20%28DOMAIN%5C%5Cusername%29%22%7D%2C%7B%22id%22%3A%22devops_password%22%2C%22type%22%3A%22promptString%22%2C%22description%22%3A%22Password%20or%20PAT%22%2C%22password%22%3Atrue%7D%5D%7D&quality=insiders)
+[![Install in VS Code](https://img.shields.io/badge/Install_in-VS_Code-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect/mcp/install?name=devops-onprem&config=%7B%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22mcp-devops-onpremise%40latest%22%5D%2C%22env%22%3A%7B%22DEVOPS_API_URL%22%3A%22%24%7Binput%3Adevops_api_url%7D%22%2C%22DEVOPS_USERNAME%22%3A%22%24%7Binput%3Adevops_username%7D%22%2C%22DEVOPS_PASSWORD%22%3A%22%24%7Binput%3Adevops_password%7D%22%7D%2C%22inputs%22%3A%5B%7B%22id%22%3A%22devops_api_url%22%2C%22type%22%3A%22promptString%22%2C%22description%22%3A%22Azure%20DevOps%20API%20URL%20%28https%3A%2F%2Fserver%2Forg%2Fproject%29%22%7D%2C%7B%22id%22%3A%22devops_username%22%2C%22type%22%3A%22promptString%22%2C%22description%22%3A%22Username%20%28DOMAIN%5C%5Cusername%29%22%7D%2C%7B%22id%22%3A%22devops_password%22%2C%22type%22%3A%22promptString%22%2C%22description%22%3A%22Password%22%2C%22password%22%3Atrue%7D%5D%7D)
+
+[![Install in VS Code Insiders](https://img.shields.io/badge/Install_in-VS_Code_Insiders-24bfa5?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=devops-onprem&config=%7B%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22mcp-devops-onpremise%40latest%22%5D%2C%22env%22%3A%7B%22DEVOPS_API_URL%22%3A%22%24%7Binput%3Adevops_api_url%7D%22%2C%22DEVOPS_USERNAME%22%3A%22%24%7Binput%3Adevops_username%7D%22%2C%22DEVOPS_PASSWORD%22%3A%22%24%7Binput%3Adevops_password%7D%22%7D%2C%22inputs%22%3A%5B%7B%22id%22%3A%22devops_api_url%22%2C%22type%22%3A%22promptString%22%2C%22description%22%3A%22Azure%20DevOps%20API%20URL%20%28https%3A%2F%2Fserver%2Forg%2Fproject%29%22%7D%2C%7B%22id%22%3A%22devops_username%22%2C%22type%22%3A%22promptString%22%2C%22description%22%3A%22Username%20%28DOMAIN%5C%5Cusername%29%22%7D%2C%7B%22id%22%3A%22devops_password%22%2C%22type%22%3A%22promptString%22%2C%22description%22%3A%22Password%22%2C%22password%22%3Atrue%7D%5D%7D&quality=insiders)
+
 [![Install in Cursor](https://img.shields.io/badge/Install_in-Cursor-000000?style=flat-square&logoColor=white)](https://cursor.com/en/install-mcp?name=devops-onprem&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJtY3AtZGV2b3BzLW9ucHJlbWlzZUBsYXRlc3QiXSwiZW52Ijp7fX0=)
 
 For other platforms, see [Manual Installation](docs/getting-started.md#manual-installation) in the Getting Started guide.
 
-
 ### Manual Installation
 
-The MCP server can be installed manually in the following AI tools: **VS Code, Visual Studio, Cursor, Goose, LM Studio, Amp, Claude Code, Claude Desktop, Codex, Gemini CLI, OpenCode, Qodo Gen, Warp, Windsurf, GitHub Copilot CLI, GitHub Copilot Coding Agent,** and others.
+The MCP server can be installed manually in the following AI tools:
+
+**VS Code, Visual Studio, Cursor, Goose, LM Studio, Amp, Claude Code, Claude Desktop, Codex, Gemini CLI, OpenCode, Qodo Gen, Warp, Windsurf, GitHub Copilot CLI, GitHub Copilot Coding Agent**, and others.
 
 For step-by-step instructions, see [Manual Installation](docs/getting-started.md#manual-installation) in the Getting Started guide.
 
 ### Configuration
 
 The `DEVOPS_API_URL` must point to your full project URL:
-```
+
+```text
 https://<your-devops-server>/<organization>/<project>
 ```
 
-The server supports three authentication methods. If you are unsure which one to use, start with NTLM because it is the most common for on-prem/VPN setups.
+For example:
 
-| Method | Description |
-|---|---|
-| **NTLM** (username + password) | Most common for on-prem/VPN. Usually the simplest first setup and best fallback if other options fail. |
-| **PAT** (Personal Access Token) | Use when PAT is enabled and allowed. Tokens can expire, and token-based auth may be blocked by policy. Advantage: you do not store your account password in config. |
-| **OAuth Bearer Token** | Advanced option for CI/CD pipelines. Requires OAuth 2.0 configured on your DevOps Server and a token source defined by your administrators. |
+```text
+https://devops.example.com/DefaultCollection/MyProject
+```
 
-For detailed setup instructions for each method, see [Authentication](docs/getting-started.md#authentication) in the Getting Started guide.
+---
 
-#### With NTLM (username + password)
+## Authentication
+
+The server supports four authentication methods:
+
+| Method | Environment Variables | Description |
+|---|---|---|
+| **Basic Authentication** | `DEVOPS_AUTH_METHOD=basic` + username/password | Uses HTTP Basic Authentication. Useful for Azure DevOps Server environments where Basic Authentication is enabled. |
+| **NTLM** | `DEVOPS_AUTH_METHOD=ntlm` + username/password | Uses Windows/NTLM authentication and is commonly used in on-premises and VPN environments. |
+| **PAT** | `DEVOPS_PAT` | Uses a Personal Access Token when PAT authentication is enabled and allowed. |
+| **OAuth Bearer Token** | `DEVOPS_TOKEN` | Uses an OAuth 2.0 bearer token for environments configured with OAuth. |
+
+Choose the authentication method enabled by your Azure DevOps Server and organization security policy.
+
+### Basic Authentication
+
+Use Basic Authentication when your Azure DevOps Server accepts HTTP Basic Authentication.
+
+```env
+DEVOPS_AUTH_METHOD=basic
+DEVOPS_API_URL=https://your-devops-server/your-organization/your-project
+DEVOPS_USERNAME=DOMAIN\your-username
+DEVOPS_PASSWORD=your-password
+```
+
+The username can be supplied using your domain format, for example:
+
+```text
+DOMAIN\username
+```
+
+Basic Authentication should only be used over HTTPS.
+
+### NTLM Authentication
+
+Use NTLM when your Azure DevOps Server or Windows environment requires NTLM authentication.
+
+```env
+DEVOPS_AUTH_METHOD=ntlm
+DEVOPS_API_URL=https://your-devops-server/your-organization/your-project
+DEVOPS_USERNAME=DOMAIN\your-username
+DEVOPS_PASSWORD=your-password
+```
+
+For backward compatibility, if `DEVOPS_AUTH_METHOD` is not specified and username/password are provided, the server uses NTLM.
+
+### PAT Authentication
+
+If your Azure DevOps Server supports Personal Access Tokens, configure:
+
+```env
+DEVOPS_API_URL=https://your-devops-server/your-organization/your-project
+DEVOPS_USERNAME=your-username
+DEVOPS_PAT=your-personal-access-token
+```
+
+When `DEVOPS_PAT` is configured, the PAT is used for authentication.
+
+PATs are generally preferable to storing a permanent account password when they are supported by your organization.
+
+### OAuth Bearer Token
+
+For environments configured with OAuth 2.0, provide the access token using:
+
+```env
+DEVOPS_API_URL=https://your-devops-server/your-organization/your-project
+DEVOPS_TOKEN=your-oauth-access-token
+```
+
+The token is sent using the HTTP Bearer authentication scheme.
+
+OAuth requires appropriate OAuth configuration and token issuance on your Azure DevOps Server environment.
+
+### Authentication Priority
+
+When multiple authentication variables are configured, the server evaluates them in the following order:
+
+1. `DEVOPS_TOKEN` — OAuth Bearer Token
+2. `DEVOPS_PAT` — Personal Access Token
+3. Username/password with `DEVOPS_AUTH_METHOD=basic` — Basic Authentication
+4. Username/password with `DEVOPS_AUTH_METHOD=ntlm` — NTLM Authentication
+5. Username/password without `DEVOPS_AUTH_METHOD` — NTLM for backward compatibility
+
+For predictable behavior, configure only the authentication method you intend to use.
+
+### OpenCode / MCP Configuration
+
+#### Basic Authentication
 
 ```json
 {
@@ -89,6 +193,7 @@ For detailed setup instructions for each method, see [Authentication](docs/getti
       "args": ["mcp-devops-onpremise@latest"],
       "env": {
         "DEVOPS_API_URL": "https://your-devops-server/your-organization/your-project",
+        "DEVOPS_AUTH_METHOD": "basic",
         "DEVOPS_USERNAME": "DOMAIN\\your-username",
         "DEVOPS_PASSWORD": "your-password"
       }
@@ -97,7 +202,26 @@ For detailed setup instructions for each method, see [Authentication](docs/getti
 }
 ```
 
-#### With PAT
+#### NTLM Authentication
+
+```json
+{
+  "mcpServers": {
+    "devops-onprem": {
+      "command": "uvx",
+      "args": ["mcp-devops-onpremise@latest"],
+      "env": {
+        "DEVOPS_API_URL": "https://your-devops-server/your-organization/your-project",
+        "DEVOPS_AUTH_METHOD": "ntlm",
+        "DEVOPS_USERNAME": "DOMAIN\\your-username",
+        "DEVOPS_PASSWORD": "your-password"
+      }
+    }
+  }
+}
+```
+
+#### PAT Authentication
 
 ```json
 {
@@ -114,13 +238,55 @@ For detailed setup instructions for each method, see [Authentication](docs/getti
 }
 ```
 
-> If you used a permanent install, replace `"command": "uvx"` with `"command": "mcp-devops-onpremise"` and remove the `"args"` line.
+#### OAuth Authentication
+
+```json
+{
+  "mcpServers": {
+    "devops-onprem": {
+      "command": "uvx",
+      "args": ["mcp-devops-onpremise@latest"],
+      "env": {
+        "DEVOPS_API_URL": "https://your-devops-server/your-organization/your-project",
+        "DEVOPS_TOKEN": "your-oauth-access-token"
+      }
+    }
+  }
+}
+```
+
+> **Security:** Never commit passwords, PATs, or OAuth tokens to source control. Prefer environment variables, secret managers, or your MCP client's secure credential configuration.
+
+If you used a permanent install, replace:
+
+```json
+"command": "uvx",
+"args": ["mcp-devops-onpremise@latest"]
+```
+
+with:
+
+```json
+"command": "mcp-devops-onpremise"
+```
+
+and remove the `args` line.
+
+---
 
 ## Updating
 
-All configuration examples use `mcp-devops-onpremise@latest`, which instructs `uvx` to fetch the latest version **automatically** on every run.
+All configuration examples use:
+
+```text
+mcp-devops-onpremise@latest
+```
+
+When using `uvx`, this instructs `uvx` to fetch the latest available version automatically when the MCP server is started.
 
 For permanent installs and release notes, see [Updating](docs/getting-started.md#updating) in the Getting Started guide.
+
+---
 
 ## Available Tools
 
@@ -203,14 +369,43 @@ For permanent installs and release notes, see [Updating](docs/getting-started.md
 
 ## Development
 
-```bash
-# Install dev dependencies
-uv sync --group dev
+### Install Development Dependencies
 
-# Run linting
+```bash
+uv sync --group dev
+```
+
+### Run Linting
+
+```bash
 uv run ruff check src/
 uv run black --check src/
+```
 
-# Run tests
+### Run Tests
+
+```bash
 uv run pytest tests/
 ```
+
+---
+
+## Security Recommendations
+
+When using the MCP server in enterprise environments:
+
+- Always use **HTTPS** for Azure DevOps communication.
+- Do not commit `DEVOPS_PASSWORD`, `DEVOPS_PAT`, or `DEVOPS_TOKEN` to source control.
+- Prefer environment variables or a secure secret store for credentials.
+- Use a PAT instead of a permanent account password when PAT authentication is available and permitted.
+- Use Basic Authentication only when it is explicitly enabled and permitted by your Azure DevOps Server security policy.
+- Use NTLM when required by your Windows/domain environment.
+- Use OAuth when your environment provides an appropriate OAuth configuration.
+- Ensure the MCP server runs in a trusted environment with network access to Azure DevOps.
+- Follow your organization's credential rotation and access-control policies.
+
+---
+
+## License
+
+This project is licensed under the Apache License 2.0.
